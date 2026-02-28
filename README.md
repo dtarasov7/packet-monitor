@@ -92,12 +92,11 @@ Run as root (or with capture permissions):
 sudo python3 packet-monitor.py
 ````
 
-If your build supports interface selection flags, use them accordingly.
+
 Otherwise, use the built-in UI dialogs.
 
 ### Offline mode
 
-If your build includes offline/pcap reading, start in offline mode (implementation-specific).
 
 ---
 
