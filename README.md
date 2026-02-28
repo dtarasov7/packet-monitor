@@ -2,201 +2,158 @@
 
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue?logo=python)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Security](https://img.shields.io/badge/Security-Hardened-red)](#security-features)
+[![Version](https://img.shields.io/badge/Version-v1.6.0-brightgreen)](CHANGELOG.md)
 
+`packet-monitor` is a terminal packet monitor and analyzer written in Python with Scapy and Urwid.
 
-`packet-monitor` is a terminal (TUI) packet monitor and analyzer written in Python (Scapy + Urwid).  
-It supports live capture, offline analysis (if enabled in your build), packet list view, flows/conversations view, filtering, exclusions, profiles, and “Follow Stream” with best-effort TCP reassembly and TLS handshake summaries (no decryption).
+It supports:
+- live capture from a selected interface or `any`
+- offline analysis of `pcap` and `pcapng`
+- packet list and flows/conversations view
+- UI filtering, exclusions, and profiles
+- Follow Stream for TCP/TLS-oriented inspection
+- packet export for all packets or only currently filtered packets
 
-> **Note:** This tool is intended for debugging and analysis on systems you own or have permission to inspect.
+> Use this tool only on systems and traffic you own or are authorized to inspect.
 
-## Screenshots
-![packet-monitor screenshot 1](images/packet-monitor1.png)
+## Screenshot
 
-## Features
-
-### Live capture (multi-interface)
-- Capture from a single interface or multiple interfaces (e.g. `any`).
-- Ring buffer (bounded memory) for captured packets.
-
-### Packet list view
-- Table view with timestamp, interface, protocol, endpoints, ports, and an `info` summary.
-- Protocol highlighting (TCP/UDP/DNS/ARP/ICMP).
-- Packet details view (raw bytes/hex and parsed fields).
-
-### Flows / Conversations view
-Aggregates packets into flows (5-tuple):
-- `proto`, `ip:port A`, `ip:port B`
-- packets/bytes
-- A→B bytes and B→A bytes
-- first_seen/last_seen
-- basic TCP state counters (SYN/FIN/RST)
-
-Includes quick actions:
-- Drill-down to packets for selected flow
-- Exclude flow
-
-### Filtering and search
-- UI filters by: `proto`, `src_ip`, `dst_ip`, `any_ip`, `src_port`, `dst_port`, `any_port`, `interface`, `info` (regex), `payload` (regex)
-- Payload search dialog (`/`) that applies a payload filter.
-
-### Exclusions
-- Exclude protocol(s)
-- Exclude streams/flows (by endpoints + proto)
-- Exclusions manager UI
-
-### Profiles
-- Save/load/delete filter+exclusion profiles
-- Stored at: `~/.packet-monitor/config.json`
-- Quick presets: `dns-only`, `syn-only`, `arp-only`
-
-### Capture BPF filter
-- Optional BPF filter applied at capture time (before packets enter the application).
-- Great for performance and reducing noise.
-
-### Follow Stream (Wireshark-like, best-effort)
-- **TCP:** reassembles payload by TCP sequence numbers:
-  - sorts segments by `seq`
-  - removes retransmission duplicates
-  - inserts placeholders for missing bytes (gaps)
-  - shows two directions (client→server and server→client)
-  - export text + raw direction files
-- **TLS (no keys):** handshake summary view:
-  - ClientHello: SNI, ALPN
-  - ServerHello: version, selected cipher
-  - Alerts, record types
-  - ApplicationData shown as encrypted
-
----
+![packet-monitor screenshot](images/packet-monitor1.png)
 
 ## Requirements
 
-- Python 3.x
+- Python 3.8+
 - `scapy`
 - `urwid`
-- Root/admin privileges for live capture on most systems
+- root/admin privileges for live capture on most systems
 
-Example Debian/Ubuntu packages (adjust as needed):
+Example packages for Debian/Ubuntu:
 - `python3`
 - `python3-scapy`
 - `python3-urwid`
 
----
-
-## Running
+## Quick Start
 
 ### Live capture
-Run as root (or with capture permissions):
 
 ```bash
 sudo python3 packet-monitor.py
-````
+```
 
+Capture on a specific interface:
 
-Otherwise, use the built-in UI dialogs.
+```bash
+sudo python3 packet-monitor.py -i eth0
+```
 
-### Offline mode
+Capture with a BPF filter:
 
+```bash
+sudo python3 packet-monitor.py -i eth0 -f "tcp port 443"
+```
 
----
+### Offline analysis
 
-## BPF Examples
+Open a capture file:
 
-BPF is applied **at capture time**:
+```bash
+python3 packet-monitor.py -r capture.pcap
+```
 
-* HTTPS only:
+or:
 
-  * `tcp port 443`
-* DNS only:
+```bash
+python3 packet-monitor.py -r capture.pcapng
+```
 
-  * `udp port 53`
-* Single host:
+### CLI parameters
 
-  * `host 192.168.1.10`
-* DNS + HTTPS:
+- `-i`, `--interface` - capture interface
+- `-r`, `--read` - open `pcap` / `pcapng`
+- `-f`, `--filter` - BPF filter in `tcpdump` syntax
+- `--ipv6` - enable extended IPv6 statistics
+- `--version` - print the version
 
-  * `udp port 53 or tcp port 443`
+## Main Capabilities
 
----
+### Packet list
 
-## Keybindings (default)
+- timestamp, interface, protocol, endpoints, ports, and `Info`
+- compact and wide `Info` modes
+- packet details with parsed fields and hexdump
 
-> Some builds include additional mappings for non-English keyboard layouts.
+### Flows / Conversations
 
-### Global
+- 5-tuple aggregation
+- drill-down from flow to matching packets
+- flow exclusion and flow details
 
-* `F1` / `H` — Help
-* `Q` — Quit
-* `P` — Pause/Resume capture (live mode)
-* `C` — Clear buffer
-* `A` — Toggle auto-scroll
-* `S` — Save/Export
-* `/` — Payload search dialog
-* `F` — Filter dialog
-* `O` — Profiles dialog
-* `G` — Toggle Flows view (Packets ↔ Flows)
-* `E` — Manage exclusions
+### Filtering
 
-### Packets view
+- UI filters by protocol, IP, port, interface, `Info`, and payload
+- payload search dialog
+- exclusions by protocol or stream
 
-* `Enter` — Packet details
-* `T` — Follow stream (TCP reassembly / UDP quick filter)
-* `X` — Exclude current stream or protocol
+### Follow Stream
 
-### Flows view
+- TCP payload reassembly with retransmission deduplication and gap placeholders
+- TLS handshake summary without decryption
+- export of stream text/raw data
 
-* `V` — Toggle flows source: FILTERED vs ALL
-* `Enter` — Drill-down (apply flow filter and return to packets view)
-* `D` — Flow details
-* `T` — Follow stream (TCP reassembly or TLS handshake summary)
-* `X` — Exclude selected flow
-* `B/K/R` — Sort flows (bytes/packets/rate) if enabled in your build
+### Export and profiles
 
----
+- save all captured packets or only filtered packets
+- save/load/delete profiles
+- profiles can store current filters, exclusions, and BPF
 
-## Typical Workflows
+## Keybindings
 
-### 1) Identify top talkers
+Common keys:
+- `F1` / `H` - help
+- `Q` - quit
+- `P` - pause/resume capture in live mode
+- `S` - save/export packets
+- `F` - open UI filters
+- `/` - payload search
+- `G` - toggle packets / flows
+- `O` - profiles
+- `W` - toggle compact / wide `Info`
 
-1. Press `G` to open Flows view
-2. Toggle source `V` (ALL vs FILTERED)
-3. Sort by bytes (`B`) or rate (`R`)
-4. Drill down with `Enter` or exclude with `X`
+In packets view:
+- `Enter` - packet details
+- `T` - follow stream
+- `X` - exclude current stream or protocol
+- `B` - set capture BPF in live mode
 
-### 2) Inspect TLS handshake metadata
+In flows view:
+- `Enter` - drill down to packets
+- `D` - flow details
+- `T` - follow stream
+- `X` - exclude selected flow
+- `V` - switch flow source: filtered / all
 
-1. Set BPF: `tcp port 443`
-2. Generate traffic: `curl https://google.com`
-3. Look for:
+## Documentation
 
-   * `TLS ClientHello SNI=... ALPN=...`
-   * `TLS ServerHello ver=... cipher=...`
-4. Press `T` on the flow to view handshake summary
+Detailed guides:
+- [UserGuide.md](UserGuide.md) - English user guide
+- [UserGuide-ru.md](UserGuide-ru.md) - Russian user guide
 
-### 3) Reassemble a TCP stream (plaintext protocols)
+Architecture diagrams:
+- [diagamms/README.md](diagamms/README.md)
 
-1. Filter or capture on a plaintext port (e.g. `tcp port 80`)
-2. Select a packet and press `T`
-3. View both directions; export if needed
+## Notes
 
----
-
-## Security / Privacy Notes
-
-* The tool can capture sensitive data (payloads, endpoints, metadata). Use responsibly.
-* TLS decryption is **not** performed; only handshake metadata is parsed.
-* Running as root is typically required for sniffing.
-
----
+- `-i any` on Linux usually produces Linux cooked capture (`SLL` / `SLL2`) rather than Ethernet.
+- BPF is a capture-time filter and is not available in offline mode.
+- TLS decryption is not performed; only metadata and handshake structure are analyzed.
 
 ## Contributing
 
-PRs and issues are welcome. Please include:
-
-* OS + Python version
-* capture mode (live/offline)
-* reproduction steps
-* sample packets/pcap if possible
+When reporting issues, include:
+- OS and Python version
+- live or offline mode
+- reproduction steps
+- sample `pcap` / `pcapng` if possible
 
 ## License
 
@@ -208,4 +165,5 @@ MIT. See [LICENSE](LICENSE).
 - Email: dtarasov7@gmail.com
 
 ## Attribution
-Parts of this code were generated with assistance 
+
+Parts of this code were generated with assistance.
